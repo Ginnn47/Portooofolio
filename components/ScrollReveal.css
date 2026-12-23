@@ -1,0 +1,25 @@
+.scroll-reveal {
+  margin: 20px 0;
+}
+
+.scroll-reveal-text {
+  display: block;
+  font-size: clamp(1.6rem, 4vw, 3rem);
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.scroll-reveal-word,
+.scroll-reveal-piece {
+  display: inline-block;
+}
+
+.scroll-reveal--flush {
+  margin: 0;
+}
+
+.scroll-reveal-text--inherit {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+}

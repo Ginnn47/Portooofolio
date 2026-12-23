@@ -1,0 +1,13 @@
+.lightPillar {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.lightPillar canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
