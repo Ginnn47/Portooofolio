@@ -3,13 +3,14 @@
 import Image from "next/image";
 import { useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import ScrollReveal from "@/components/ScrollReveal";
+import { ArrowUpRight } from "lucide-react";
 import PageTransitionLink from "@/components/navigation/PageTransitionLink";
 import { ExpeditionFiligree, ExpeditionHeading } from "@/components/ui/ExpeditionChrome";
 import { projects } from "@/lib/projects/projects";
 
 // Subtle per-project sticker resting tilt so each floating preview feels physical rather than flat.
 const HOVER_ROTATIONS = [-5, 4, -3.5, 5, -4, 3.5, -2.5] as const;
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export default function ProjectSection() {
   const listRef = useRef<HTMLDivElement>(null);
@@ -17,7 +18,7 @@ export default function ProjectSection() {
   const reduceMotion = useReducedMotion();
 
   const stickerY = useMotionValue(0);
-  const smoothY = useSpring(stickerY, { stiffness: 280, damping: 28, mass: 0.45 });
+  const smoothY = useSpring(stickerY, { stiffness: 260, damping: 26, mass: 0.42 });
 
   const alignStickerToRow = (rowEl: HTMLElement, jump: boolean) => {
     const list = listRef.current;
@@ -47,31 +48,39 @@ export default function ProjectSection() {
   const stickerTilt = hoveredIndex !== null ? HOVER_ROTATIONS[hoveredIndex % HOVER_ROTATIONS.length] : 0;
 
   return (
-    <section className="paper-work spotlight-section" id="projects" aria-label="Selected Projects Index">
+    <section className="paper-work spotlight-section" id="projects" aria-label="Selected Projects">
       <div className="paper-container">
-        <ScrollReveal
-          as="div"
-          mode="enter"
-          effect="rise"
-          delay={0.5}
-          duration={0.65}
-          baseOpacity={0}
-          baseRotation={0}
-          baseOffset={16}
-          enableBlur
-          blurStrength={3}
-          containerClassName="scroll-reveal--flush"
-          textClassName="scroll-reveal-text--inherit"
+        <motion.div
+          className="spotlight-head"
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.56, ease: EASE }}
         >
+          <p className="dossier-kicker spotlight-kicker">Selected Work</p>
           <header className="paper-section-bar spotlight-bar e33-chapter-banner">
-            <span className="e33-banner-rule" aria-hidden="true" />
-            <p className="paper-roman-eyebrow spotlight-bar-title">
-              <ExpeditionHeading text="My Recent work index" />
-            </p>
-            <span className="e33-banner-rule" aria-hidden="true" />
+            <motion.span
+              className="e33-banner-rule"
+              aria-hidden="true"
+              initial={reduceMotion ? false : { scaleX: 0 }}
+              whileInView={{ scaleX: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.72, ease: EASE }}
+            />
+            <h2 className="paper-roman-eyebrow spotlight-bar-title">
+              <ExpeditionHeading text="Recent Projects" />
+            </h2>
+            <motion.span
+              className="e33-banner-rule"
+              aria-hidden="true"
+              initial={reduceMotion ? false : { scaleX: 0 }}
+              whileInView={{ scaleX: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.72, ease: EASE }}
+            />
           </header>
           <ExpeditionFiligree className="e33-divider spotlight-bar-filigree" withLine={false} />
-        </ScrollReveal>
+        </motion.div>
 
         <div
           ref={listRef}
@@ -82,38 +91,34 @@ export default function ProjectSection() {
             {projects.map((project, index) => {
               const isHovered = hoveredIndex === index;
               const category = project.category ?? "Case Study";
+              const num = String(index + 1).padStart(2, "0");
 
               return (
-                <li
+                <motion.li
                   key={project.slug}
                   className={`spotlight-row${isHovered ? " is-hovered" : ""}`}
                   onPointerEnter={(event) => handleRowEnter(index, event)}
+                  initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.48, delay: Math.min(index * 0.045, 0.28), ease: EASE }}
                 >
-                  <ScrollReveal
-                    as="div"
-                    mode="enter"
-                    effect="rise"
-                    delay={0.5}
-                    duration={0.62}
-                    baseOpacity={0}
-                    baseRotation={0}
-                    baseOffset={14}
-                    enableBlur
-                    blurStrength={2.5}
-                    containerClassName="scroll-reveal--flush"
-                    textClassName="scroll-reveal-text--inherit"
+                  <PageTransitionLink
+                    href={`/projects/${project.slug}`}
+                    className="spotlight-link"
+                    onFocus={(event) => handleRowFocus(index, event)}
+                    onBlur={() => setHoveredIndex((current) => (current === index ? null : current))}
                   >
-                    <PageTransitionLink
-                      href={`/projects/${project.slug}`}
-                      className="spotlight-link"
-                      onFocus={(event) => handleRowFocus(index, event)}
-                      onBlur={() => setHoveredIndex((current) => (current === index ? null : current))}
-                    >
+                    <span className="spotlight-title-group">
+                      <span className="spotlight-num" aria-hidden="true">{num}</span>
                       <span className="spotlight-title">{project.title}</span>
+                    </span>
+                    <span className="spotlight-meta-group">
                       <span className="spotlight-category">{category}</span>
-                    </PageTransitionLink>
-                  </ScrollReveal>
-                </li>
+                      <ArrowUpRight className="spotlight-arrow" size={16} aria-hidden="true" />
+                    </span>
+                  </PageTransitionLink>
+                </motion.li>
               );
             })}
           </ul>
@@ -144,7 +149,7 @@ export default function ProjectSection() {
                       ? { opacity: 0 }
                       : { opacity: 0, scale: 0.92, y: -6, rotate: stickerTilt + 3 }
                   }
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.22, ease: EASE }}
                 >
                   <Image
                     src={hoveredProject.stickerSrc}

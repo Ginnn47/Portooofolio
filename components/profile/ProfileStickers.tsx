@@ -4,23 +4,35 @@ import Image from "next/image";
 import { withBasePath } from "@/lib/utils";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
+type MarginSticker = {
+  number: number;
+  side: "left" | "right";
+  top: number;
+  inset: number;
+  tilt: number;
+};
+
 const STRIP_ORDER = [1, 2, 3, 4, 5, 11, 6, 7, 8, 9, 10];
-const INDEX_RAIN = [
-  { number: 4, top: 0.04, inset: 0.02, tilt: -9 },
-  { number: 8, top: 0.13, inset: 0.10, tilt: 11 },
-  { number: 1, top: 0.30, inset: 0.13, tilt: 6 },
-  { number: 10, top: 0.38, inset: 0.02, tilt: -8 },
-  { number: 6, top: 0.54, inset: 0.05, tilt: -4 },
-  { number: 3, top: 0.63, inset: 0.12, tilt: 8 },
-  { number: 9, top: 0.88, inset: 0.09, tilt: 10 },
-  { number: 2, top: 0.99, inset: 0.04, tilt: -6 },
+
+// Distributed across Projects, full Personal Dossier + Skill Tree, and Contact margins with generous vertical breathing room.
+const INDEX_RAIN: MarginSticker[] = [
+  { number: 4, side: "left", top: 0.08, inset: 0.14, tilt: -9 },
+  { number: 8, side: "right", top: 0.46, inset: 0.16, tilt: 11 },
+  { number: 1, side: "left", top: 0.84, inset: 0.16, tilt: 6 },
 ];
-const CONTACT_RAIN = [
-  { number: 5, top: 0.15, inset: 0.15, tilt: -8 },
-  { number: 7, top: 0.70, inset: 0.06, tilt: 7 },
+
+const PROFILE_RAIN: MarginSticker[] = [
+  { number: 10, side: "right", top: 0.06, inset: 0.14, tilt: -8 },
+  { number: 6, side: "left", top: 0.24, inset: 0.15, tilt: -5 },
+  { number: 3, side: "right", top: 0.44, inset: 0.16, tilt: 8 },
+  { number: 9, side: "left", top: 0.67, inset: 0.14, tilt: 9 },
+  { number: 2, side: "right", top: 0.88, inset: 0.15, tilt: -6 },
 ];
-const STICKERS_PER_PACK = 3;
-const CONTACT_PACK = Math.ceil(INDEX_RAIN.length / STICKERS_PER_PACK);
+
+const CONTACT_RAIN: MarginSticker[] = [
+  { number: 5, side: "left", top: 0.16, inset: 0.16, tilt: -8 },
+  { number: 7, side: "right", top: 0.72, inset: 0.14, tilt: 7 },
+];
 
 export function HomeStickerArea({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
@@ -29,17 +41,12 @@ export function HomeStickerArea({ children }: { children: ReactNode }) {
     const area = root.current;
     if (!area) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const strip = area.querySelector(".profile-stickers--strip");
+    const strip = area.querySelector<HTMLElement>(".profile-stickers--strip");
     const portrait = area.querySelector<HTMLElement>(".profile-sticker--portrait");
-    const packs = Array.from({ length: CONTACT_PACK + 1 }, (_, index) => Array.from(
-      area.querySelectorAll<HTMLElement>(`[data-sticker-pack="${index}"]`),
-    ));
+    const marginStickers = Array.from(
+      area.querySelectorAll<HTMLElement>(".profile-stickers--margin .profile-sticker"),
+    );
     const animations = new Set<Animation>();
-    let currentPack = -1;
-    let requestedPack = -1;
-    let swapping = false;
-    let disposed = false;
-    let frame = 0;
 
     function play(target: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
       const animation = target.animate(keyframes, options);
@@ -51,108 +58,90 @@ export function HomeStickerArea({ children }: { children: ReactNode }) {
       return animation;
     }
 
-    function drop(sticker: HTMLElement, isStrip: boolean, index: number) {
+    function drop(sticker: HTMLElement, mode: "margin" | "strip" | "portrait", index = 0) {
+      if (sticker.classList.contains("is-visible")) return;
       const image = sticker.querySelector("img");
       sticker.classList.add("is-visible");
       if (reduced.matches || !image) return;
-      if (sticker.hasAttribute("data-sticker-pack")) {
-        const distance = Math.max(0, image.getBoundingClientRect().bottom) + 12;
-        const tilt = parseFloat(sticker.style.getPropertyValue("--sticker-tilt")) * Math.PI / 180;
-        // Counter the sticker's resting tilt so the drop follows a vertical screen path.
+
+      if (mode === "margin") {
+        // Gentle local drop along the vertical screen axis so every sticker settles smoothly without heavy travel
+        const distance = 150;
+        const tilt = (parseFloat(sticker.style.getPropertyValue("--sticker-tilt")) || 0) * Math.PI / 180;
         const x = -distance * Math.sin(tilt);
         const y = -distance * Math.cos(tilt);
-        const rain = play(image, [
-          { transform: `translate(${x}px, ${y}px)` },
-          { transform: "translate(0, 0)" },
-        ], { duration: Math.min(1050, Math.max(560, Math.sqrt(distance) * 34)), delay: index * 90, easing: "ease-in", fill: "backwards" });
-        rain.id = "profile-margin-drop";
+        play(
+          image,
+          [
+            { transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(0.92)`, opacity: 0 },
+            { opacity: 1, offset: 0.35 },
+            { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+          ],
+          { duration: 640, delay: index * 70, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+        );
         return;
       }
-      const animation = play(
+
+      play(
         image,
-        isStrip
-          ? [{ transform: "translateY(-115%)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "translateY(0)", opacity: 1 }]
-          : [{ transform: "translateY(-100px)", opacity: 0 }, { transform: "translateY(4px)", opacity: 1, offset: 0.84 }, { transform: "translateY(0)", opacity: 1 }],
-        { duration: isStrip ? 800 : 620, delay: isStrip ? index * 48 : index * 60, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+        mode === "strip"
+          ? [
+              { transform: "translateY(-115%)", opacity: 0 },
+              { opacity: 1, offset: 0.4 },
+              { transform: "translateY(0)", opacity: 1 },
+            ]
+          : [
+              { transform: "translateY(-88px)", opacity: 0 },
+              { transform: "translateY(4px)", opacity: 1, offset: 0.84 },
+              { transform: "translateY(0)", opacity: 1 },
+            ],
+        {
+          duration: mode === "strip" ? 760 : 620,
+          delay: mode === "strip" ? index * 44 : 0,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "backwards",
+        },
       );
-      animation.id = isStrip ? "profile-strip-drop" : "profile-margin-drop";
     }
 
-    async function swapPack() {
-      if (swapping || requestedPack === currentPack) return;
-      swapping = true;
-      const outgoing = packs[currentPack] ?? [];
-      // Finish fading the old pack before showing the next one.
-      const exits = reduced.matches ? [] : outgoing.map((sticker) => play(
-        sticker, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in-out", fill: "forwards" },
-      ));
-      if (exits.length) await Promise.allSettled(exits.map((animation) => animation.finished));
-      if (disposed) return;
-      outgoing.forEach((sticker) => {
-        sticker.classList.remove("is-visible");
-        sticker.querySelector("img")?.getAnimations().forEach((animation) => {
-          if (animation.id === "profile-margin-drop") animation.cancel();
+    // Reveal every margin sticker independently on scroll entry and keep it visible (no 3-sticker cap)
+    const marginObserver = new IntersectionObserver(
+      (entries) => {
+        let batchIdx = 0;
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target as HTMLElement;
+          marginObserver.unobserve(el);
+          drop(el, "margin", batchIdx++);
         });
-      });
-      exits.forEach((animation) => animation.cancel());
-      currentPack = requestedPack;
-      packs[currentPack]?.forEach((sticker, index) => drop(sticker, false, index));
-      swapping = false;
-    }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -6% 0px" },
+    );
+    marginStickers.forEach((sticker) => marginObserver.observe(sticker));
 
-    const syncPack = () => {
-      frame = 0;
-      const height = window.innerHeight;
-      const scroll = window.scrollY;
-      const scroller = document.scrollingElement ?? document.documentElement;
-      const bottom = scroller.scrollHeight - scroller.clientHeight;
-      let next = -1;
-      packs.forEach((pack, index) => {
-        if (!pack.length || index === CONTACT_PACK) return;
-        const bounds = pack.map((sticker) => sticker.getBoundingClientRect());
-        const firstTop = Math.min(...bounds.map((rect) => rect.top));
-        const lastBottom = Math.max(...bounds.map((rect) => rect.bottom));
-        const scrollLine = height * (index === 0 ? 0.84 : 0.56);
-        const enter = scroll + Math.max(firstTop - scrollLine, lastBottom - height + 12);
-        const start = Math.min(enter, bottom - 72 * (packs.length - 1 - index));
-        if (scroll >= start - (index <= requestedPack ? 12 : 0)) next = index;
-      });
-      if (scroll >= bottom - 40) next = CONTACT_PACK;
+    const stripObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          if (strip && entry.target === strip) {
+            stripObserver.unobserve(strip);
+            strip.querySelectorAll<HTMLElement>(".profile-sticker").forEach((sticker, index) => drop(sticker, "strip", index));
+          } else if (portrait && entry.target === portrait) {
+            stripObserver.unobserve(portrait);
+            drop(portrait, "portrait", 0);
+          }
+        });
+      },
+      { threshold: 0.25 },
+    );
 
-      // Scroll positions may round to just below the document's maximum.
-      if (portrait && scroll >= bottom - 8 && !portrait.classList.contains("is-visible")) {
-        drop(portrait, false, 0);
-      }
-      const portraitBounds = portrait?.getBoundingClientRect();
-      area.classList.toggle("has-contact-portrait", !!portraitBounds && !!portrait?.classList.contains("is-visible")
-        && portraitBounds.bottom > 0 && portraitBounds.top < height);
-      requestedPack = next;
-      void swapPack();
-    };
+    if (strip) stripObserver.observe(strip);
+    if (portrait) stripObserver.observe(portrait);
 
-    function schedulePack() {
-      if (!frame) frame = window.requestAnimationFrame(syncPack);
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      if (strip && entries.some((entry) => entry.target === strip && entry.intersectionRatio >= 0.65)) {
-        observer.unobserve(strip);
-        strip.querySelectorAll<HTMLElement>(".profile-sticker").forEach((sticker, index) => drop(sticker, true, index));
-      }
-    }, { threshold: 0.65 });
-
-    if (strip) observer.observe(strip);
-    window.addEventListener("scroll", schedulePack, { passive: true });
-    window.addEventListener("resize", schedulePack);
-    syncPack();
     return () => {
-      disposed = true;
-      observer.disconnect();
-      window.removeEventListener("scroll", schedulePack);
-      window.removeEventListener("resize", schedulePack);
-      window.cancelAnimationFrame(frame);
+      marginObserver.disconnect();
+      stripObserver.disconnect();
       for (const animation of animations) animation.cancel();
-      area.classList.remove("has-contact-portrait");
       area.querySelectorAll(".profile-sticker.is-visible").forEach((sticker) => sticker.classList.remove("is-visible"));
     };
   }, []);
@@ -160,20 +149,30 @@ export function HomeStickerArea({ children }: { children: ReactNode }) {
   return <div className="home-sticker-area" ref={root}>{children}</div>;
 }
 
-export default function ProfileStickers({ placement }: { placement: "index" | "contact" | "strip" }) {
-  const isStrip = placement === "strip";
-  const stickers = isStrip
-    ? STRIP_ORDER.map((number) => ({ number, top: 0, inset: 0, tilt: 0 }))
-    : placement === "index" ? INDEX_RAIN : CONTACT_RAIN;
+export default function ProfileStickers({ placement }: { placement: "index" | "profile" | "contact" | "strip" }) {
+  if (placement === "strip") {
+    return (
+      <div className="profile-stickers profile-stickers--strip" aria-hidden="true">
+        {STRIP_ORDER.map((number) => (
+          <div key={number} className="profile-sticker">
+            <Image src={withBasePath(`/images/profile/stickers/${number}.webp`)} alt="" fill unoptimized loading="lazy" decoding="async" draggable={false} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const stickers = placement === "index" ? INDEX_RAIN : placement === "profile" ? PROFILE_RAIN : CONTACT_RAIN;
 
   return (
-    <div className={`profile-stickers profile-stickers--${isStrip ? "strip" : "margin"}`} aria-hidden="true">
-      {stickers.map(({ number, top, inset, tilt }, index) => (
-        <div key={number} className={`profile-sticker${index % 2 ? " profile-sticker--right" : ""}`}
-          data-sticker-pack={isStrip ? undefined : placement === "contact" ? CONTACT_PACK : Math.floor(index / STICKERS_PER_PACK)}
-          data-pack-extra={placement === "index" && index % STICKERS_PER_PACK === STICKERS_PER_PACK - 1 || undefined}
-          style={{ "--sticker-top": top, "--sticker-inset": inset, "--sticker-tilt": `${tilt}deg` } as CSSProperties}>
-          <Image src={withBasePath(`/images/profile/stickers/${number}.webp`)} alt="" fill unoptimized loading="eager" draggable={false} />
+    <div className="profile-stickers profile-stickers--margin" aria-hidden="true">
+      {stickers.map(({ number, side, top, inset, tilt }) => (
+        <div
+          key={number}
+          className={`profile-sticker${side === "right" ? " profile-sticker--right" : ""}`}
+          style={{ "--sticker-top": top, "--sticker-inset": inset, "--sticker-tilt": `${tilt}deg` } as CSSProperties}
+        >
+          <Image src={withBasePath(`/images/profile/stickers/${number}.webp`)} alt="" fill unoptimized loading="lazy" decoding="async" draggable={false} />
         </div>
       ))}
     </div>
@@ -183,7 +182,7 @@ export default function ProfileStickers({ placement }: { placement: "index" | "c
 export function ContactStickerPortrait() {
   return (
     <div className="profile-sticker profile-sticker--portrait" aria-hidden="true">
-      <Image src={withBasePath("/images/profile/stickers/11.webp")} alt="" fill unoptimized loading="eager" draggable={false} />
+      <Image src={withBasePath("/images/profile/stickers/11.webp")} alt="" fill unoptimized loading="lazy" decoding="async" draggable={false} />
     </div>
   );
 }

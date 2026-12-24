@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from "next/navigation";
 import type Lenis from "lenis";
 import SiteNavigation from "@/components/navigation/SiteNavigation";
+import InitialLoader from "@/components/navigation/InitialLoader";
 import SplashCursor from "@/components/SplashCursor";
 import SmoothScroll from "@/components/motion/SmoothScroll";
 import { ScrollTrigger } from "@/lib/motion/gsap";
@@ -26,8 +27,30 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
   const lenisRef = useRef<Lenis | null>(null);
   const previousPathRef = useRef(pathname);
   const [curtainPhase, setCurtainPhase] = useState<"idle" | "in" | "out">("idle");
+  const [enableSplash, setEnableSplash] = useState(false);
   const navTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
+
+  // Mount WebGL2 fluid cursor only on fine-pointer desktop screens and only after initial loader reveals
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1025px) and (prefers-reduced-motion: no-preference)");
+    const sync = () => {
+      const loaderReady =
+        document.documentElement.dataset.loaderState === "revealing" ||
+        document.documentElement.dataset.loaderState === "done";
+      setEnableSplash(mq.matches && loaderReady);
+    };
+    sync();
+    const onReveal = () => setEnableSplash(mq.matches);
+    window.addEventListener("portfolio:loader-reveal", onReveal);
+    mq.addEventListener("change", sync);
+    const guard = window.setTimeout(() => setEnableSplash(mq.matches), 2000);
+    return () => {
+      window.removeEventListener("portfolio:loader-reveal", onReveal);
+      mq.removeEventListener("change", sync);
+      window.clearTimeout(guard);
+    };
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (navTimerRef.current !== null) {
@@ -103,7 +126,7 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
           observer.unobserve(entry.target);
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" },
     );
 
     targets.forEach((node) => observer.observe(node));
@@ -115,26 +138,29 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
   return (
     <PageTransitionContext.Provider value={{ navigate }}>
       <SmoothScroll lenisRef={lenisRef}>
+        <InitialLoader />
         <SiteNavigation />
-        <SplashCursor
-          colors={["#9B1424", "#C9A464", "#540912", "#D4B072"]}
-          rainbow={false}
-          colorSpeed={0.85}
-          size={0.42}
-          intensity={0.78}
-          force={0.75}
-          swirl={4}
-          trail={0.75}
-          momentum={0.85}
-          shading={0.9}
-          glow={0.08}
-          quality="medium"
-          clickSplash
-          intro={false}
-          theme="dark"
-          zIndex={25}
-          excludeSelector=".living-head"
-        />
+        {enableSplash && (
+          <SplashCursor
+            colors={["#9B1424", "#C9A464", "#540912", "#D4B072"]}
+            rainbow={false}
+            colorSpeed={0.85}
+            size={0.4}
+            intensity={0.74}
+            force={0.72}
+            swirl={3.5}
+            trail={0.45}
+            momentum={0.82}
+            shading={0.8}
+            glow={0}
+            quality="low"
+            clickSplash
+            intro={false}
+            theme="dark"
+            zIndex={25}
+            excludeSelector=".living-head"
+          />
+        )}
         <div className="route-content">{children}</div>
         {curtainPhase !== "idle" && (
           <div

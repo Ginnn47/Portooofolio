@@ -131,8 +131,11 @@ vec3 gradeTile(vec3 color, float focusMix, float dimGray) {
   vec3 inkTone = mix(vec3(0.05, 0.048, 0.052), vec3(0.93, 0.91, 0.88), inkCurve);
   vec3 softWarm = mix(color, vec3(lum * 1.04, lum * 0.96, lum * 0.86), 0.22);
   vec3 resting = mix(softWarm * 0.82, inkTone * 0.95, dimGray);
-  // Smooth bloom back into vivid 100% authentic original color on hover lift
-  vec3 focused = color * 1.08 + vec3(0.018, 0.014, 0.008);
+  // Bright, luminous, radiant full-color bloom when hovered/lifted
+  vec3 boosted = pow(max(color, vec3(0.0)), vec3(0.88));
+  float bLum = dot(boosted, vec3(0.299, 0.587, 0.114));
+  vec3 vivid = mix(vec3(bLum), boosted, 1.18) * 1.24 + vec3(0.042, 0.032, 0.016);
+  vec3 focused = clamp(vivid, vec3(0.0), vec3(1.18));
   return mix(resting, focused, focusMix);
 }
 
@@ -189,7 +192,13 @@ void main() {
   vec3 finalColor = mix(bgBase, baseCol, cardMask);
   float finalAlpha = mix(0.28, uOpacity, cardMask);
 
-  // 4. Lifted focused card composite on top (crisp un-smudged, raised + shadowed + antique-gold rim)
+  // Center chiaroscuro spotlight BELOW lifted cards so center typography stays legible
+  // while any hovered card bursts above the scrim in radiant, luminous full color!
+  vec2 centerD = (vUv - vec2(0.5)) / vec2(0.46, 0.40);
+  float centerScrim = (1.0 - smoothstep(0.0, 1.2, length(centerD))) * 0.72 * uDark;
+  finalColor = mix(finalColor, vec3(0.038, 0.022, 0.028), centerScrim);
+
+  // 4. Lifted focused card composite on top (bright radiant full color + warm golden glow halo)
   if (uFocusAmount > 0.005) {
     float fCol = uFocusCell.x;
     float fRow = uFocusCell.y;
@@ -197,26 +206,31 @@ void main() {
     vec2 fOrigin = vec2(originX + fCol * pitchX, fRow * pitchY - fPhase - uScrollY);
     vec2 fCenter = fOrigin + vec2(uTileW * 0.5, uTileH * 0.5);
 
-    // Use un-smudged curved coordinate so lifted card feels raised cleanly above the fluid plane
     vec2 fWallPx = curvedUv * uResolution;
-    float scaleUp = 1.0 + (uLift / max(uTileW, 80.0)) * 0.36 * uFocusAmount;
+    float scaleUp = 1.0 + (uLift / max(uTileW, 80.0)) * 0.38 * uFocusAmount;
     vec2 fHalf = vec2(uTileW * 0.5, uTileH * 0.5) * scaleUp;
     vec2 fRel = fWallPx - fCenter;
 
-    // Soft elevated drop shadow beneath lifted card
-    float shadowSdf = sdRoundRect(fRel - vec2(0.0, 9.0 * uFocusAmount), fHalf * 1.02, uRadius * scaleUp);
-    float shadow = (1.0 - smoothstep(-2.0, 24.0, shadowSdf)) * 0.62 * uFocusAmount;
+    // Soft elevated drop shadow + warm golden luminous outer bloom halo
+    float shadowSdf = sdRoundRect(fRel - vec2(0.0, 8.0 * uFocusAmount), fHalf * 1.02, uRadius * scaleUp);
+    float shadow = (1.0 - smoothstep(-2.0, 22.0, shadowSdf)) * 0.54 * uFocusAmount;
     finalColor *= (1.0 - shadow);
 
-    float fSdf = sdRoundRect(fRel, fHalf, uRadius * scaleUp);
-    float fMask = (1.0 - smoothstep(-1.0, 1.0, fSdf)) * uFocusAmount;
+    float glowSdf = sdRoundRect(fRel, fHalf, uRadius * scaleUp);
+    float outerBloom = (1.0 - smoothstep(0.0, 28.0, max(glowSdf, 0.0))) * smoothstep(-2.0, 2.0, glowSdf) * 0.46 * uFocusAmount;
+    finalColor += vec3(0.98, 0.86, 0.56) * outerBloom;
+
+    float fMask = (1.0 - smoothstep(-1.0, 1.0, glowSdf)) * uFocusAmount;
     if (fMask > 0.002) {
       vec2 fUv = (fRel + fHalf) / (fHalf * 2.0);
       float fIdx = pickItem(fCol, fRow, totalCols, uItemCount);
       vec3 fTex = sampleAtlas(fIdx, fUv).rgb;
       vec3 fColGraded = gradeTile(fTex, uFocusAmount, 0.0);
-      float fRim = smoothstep(-2.6, -0.4, fSdf) * fMask;
-      fColGraded = mix(fColGraded, vec3(0.95, 0.85, 0.62), fRim * 0.72);
+      // Subtle top-center warm sunlit sheen across the lifted card
+      float glint = exp(-dot(fUv - vec2(0.5, 0.28), fUv - vec2(0.5, 0.28)) * 3.2) * 0.14 * uFocusAmount;
+      fColGraded += vec3(1.0, 0.93, 0.76) * glint;
+      float fRim = smoothstep(-2.8, -0.3, glowSdf) * fMask;
+      fColGraded = mix(fColGraded, vec3(1.0, 0.93, 0.72), fRim * 0.85);
       finalColor = mix(finalColor, fColGraded, fMask);
       finalAlpha = mix(finalAlpha, 1.0, fMask);
     }
@@ -268,29 +282,30 @@ export default function FlowGallery({
     if (!host || !canvas || items.length === 0) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isMobile = window.innerWidth <= 767 || window.matchMedia("(pointer: coarse)").matches;
     const effectiveSpeed = reducedMotion ? 0 : speed;
-    const effectiveSmudge = reducedMotion ? 0 : smudge;
+    const effectiveSmudge = reducedMotion || isMobile ? 0 : smudge;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: true,
-        powerPreference: "high-performance",
+        antialias: !isMobile,
+        powerPreference: isMobile ? "low-power" : "high-performance",
       });
     } catch {
       setFallbackMode(true);
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.4));
 
-    // Build crisp multi-column texture atlas from all real item images (supports 20+ photos cleanly under 4096px)
+    // Build crisp multi-column texture atlas from all real item images (lighter cells on mobile)
     const atlasCols = Math.max(1, Math.ceil(Math.sqrt(items.length)));
     const atlasRows = Math.ceil(items.length / atlasCols);
-    const cellW = items.length > 12 ? 480 : 512;
-    const cellH = items.length > 12 ? 300 : 320; // exact 8:5 card ratio
+    const cellW = isMobile ? 320 : items.length > 12 ? 440 : 480;
+    const cellH = isMobile ? 200 : items.length > 12 ? 275 : 300; // exact 8:5 card ratio
     const atlasCanvas = document.createElement("canvas");
     atlasCanvas.width = atlasCols * cellW;
     atlasCanvas.height = atlasRows * cellH;
@@ -308,6 +323,19 @@ export default function FlowGallery({
     atlasTexture.generateMipmaps = false;
 
     let disposed = false;
+    let atlasUploadPending = false;
+    let atlasUploadTimer = 0;
+    const flushAtlasUpload = () => {
+      atlasUploadPending = false;
+      atlasUploadTimer = 0;
+      if (!disposed) atlasTexture.needsUpdate = true;
+    };
+    const scheduleAtlasUpload = () => {
+      if (atlasUploadPending) return;
+      atlasUploadPending = true;
+      atlasUploadTimer = window.setTimeout(flushAtlasUpload, 60);
+    };
+
     items.forEach((item, index) => {
       const img = new window.Image();
       img.crossOrigin = "anonymous";
@@ -333,7 +361,7 @@ export default function FlowGallery({
           sy = Math.max(0, Math.min(img.naturalHeight - sh, (img.naturalHeight - sh) * posY));
         }
         actx.drawImage(img, sx, sy, sw, sh, dx, dy, cellW, cellH);
-        atlasTexture.needsUpdate = true;
+        scheduleAtlasUpload();
       };
       img.src = item.src;
     });
@@ -564,8 +592,13 @@ export default function FlowGallery({
 
     let rafId = 0;
     let lastTs = performance.now();
+    let isVisible = true;
+
+    let fluidActiveFrames = 0;
 
     const renderFrame = (now: number) => {
+      rafId = 0;
+      if (disposed || !isVisible || document.hidden) return;
       rafId = requestAnimationFrame(renderFrame);
       const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
       lastTs = now;
@@ -602,21 +635,28 @@ export default function FlowGallery({
         state.dragVelY *= Math.pow(0.06, dt);
       }
 
-      // Pass 1: Fluid paint smudge simulation
-      fluidUniforms.uPrev.value = rtA.texture;
-      fluidUniforms.uPointer.value.set(state.pointerIn ? state.nx : -10, state.pointerIn ? 1 - state.ny : -10);
-      fluidUniforms.uVelocity.value.set(state.vx, state.vy);
-      fluidUniforms.uDt.value = dt;
-      state.vx *= 0.65;
-      state.vy *= 0.65;
+      // Pass 1: Fluid paint smudge simulation (skip completely on mobile or after idle decay)
+      if (effectiveSmudge > 0.001) {
+        if (state.pointerIn || Math.abs(state.vx) > 0.002 || Math.abs(state.vy) > 0.002) {
+          fluidActiveFrames = 48;
+        }
+        if (fluidActiveFrames > 0) {
+          fluidActiveFrames -= 1;
+          fluidUniforms.uPrev.value = rtA.texture;
+          fluidUniforms.uPointer.value.set(state.pointerIn ? state.nx : -10, state.pointerIn ? 1 - state.ny : -10);
+          fluidUniforms.uVelocity.value.set(state.vx, state.vy);
+          fluidUniforms.uDt.value = dt;
+          state.vx *= 0.65;
+          state.vy *= 0.65;
 
-      renderer.setRenderTarget(rtB);
-      renderer.render(fluidScene, orthoCam);
+          renderer.setRenderTarget(rtB);
+          renderer.render(fluidScene, orthoCam);
 
-      // Swap ping-pong buffers
-      const tmp = rtA;
-      rtA = rtB;
-      rtB = tmp;
+          const tmp = rtA;
+          rtA = rtB;
+          rtB = tmp;
+        }
+      }
 
       // Pass 2: Main 3D-curved Flow Gallery render
       wallUniforms.uFluid.value = rtA.texture;
@@ -628,11 +668,44 @@ export default function FlowGallery({
       renderer.render(wallScene, orthoCam);
     };
 
-    rafId = requestAnimationFrame(renderFrame);
+    const startLoop = () => {
+      if (!rafId && !disposed && isVisible && !document.hidden) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) startLoop();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    io.observe(host);
+
+    const onVisChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+
+    startLoop();
 
     return () => {
       disposed = true;
+      window.clearTimeout(atlasUploadTimer);
       cancelAnimationFrame(rafId);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisChange);
       ro.disconnect();
       host.removeEventListener("pointerdown", onPointerDown);
       host.removeEventListener("pointermove", onPointerMove);
@@ -675,7 +748,6 @@ export default function FlowGallery({
       <canvas ref={canvasRef} className="flow-gallery-canvas" />
       {children ? <div className="flow-gallery-center">{children}</div> : null}
       <div className={`flow-gallery-title-pill${activeItem?.title ? " is-visible" : ""}`} aria-live="polite">
-        <span className="flow-gallery-title-star" aria-hidden="true">✦</span>
         <span>{activeItem?.title ?? ""}</span>
       </div>
     </div>

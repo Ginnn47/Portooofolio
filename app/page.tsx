@@ -12,7 +12,7 @@ export default function HomePage() {
           <ProjectSection />
           <ProfileStickers placement="index" />
         </div>
-        <ProfileContent variant="home" mainId="profile-overview" motion={false} />
+        <ProfileContent variant="home" mainId="personal-dossier" motion />
       </HomeStickerArea>
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { gsap } from "@/lib/motion/gsap";
+import { gsap, ScrollTrigger } from "@/lib/motion/gsap";
 
 export default function ProfileMotion({ children, disabled = false }: Readonly<{ children: ReactNode; disabled?: boolean }>) {
   const pageRef = useRef<HTMLDivElement>(null);
@@ -18,43 +18,98 @@ export default function ProfileMotion({ children, disabled = false }: Readonly<{
         if (title) {
           gsap.fromTo(
             title,
-            { y: 24, autoAlpha: 0, clipPath: "inset(0 0 100% 0)", letterSpacing: "0.06em" },
+            { y: 24, autoAlpha: 0 },
             {
               y: 0,
               autoAlpha: 1,
-              clipPath: "inset(0 0 0% 0)",
-              letterSpacing: "-0.07em",
-              duration: 0.75,
-              ease: "power2.out",
-              scrollTrigger: { trigger: page, start: "top top", once: true },
+              duration: 0.72,
+              ease: "power3.out",
+              scrollTrigger: { trigger: title, start: "top 90%", once: true },
             },
           );
         }
 
-        const sections = gsap.utils.toArray<HTMLElement>("[data-profile-section]", page);
-        sections.forEach((section, index) => {
-          const direction = index % 2 === 0 ? 1 : -1;
+        // Smooth scrubbed 3D depth plane for the 3D Skill Tree stage
+        const planes = gsap.utils.toArray<HTMLElement>("[data-parallax-3d]", page);
+        planes.forEach((plane) => {
           gsap.fromTo(
-            section,
-            { y: 24, x: direction * 8, autoAlpha: 0.55, clipPath: "inset(0 0 8% 0)" },
+            plane,
+            {
+              y: 34,
+              rotateX: 3.5,
+              scale: 0.975,
+              transformPerspective: 1400,
+              transformOrigin: "50% 0%",
+            },
             {
               y: 0,
-              x: 0,
-              autoAlpha: 1,
-              clipPath: "inset(0 0 0% 0)",
-              duration: 0.72,
-              ease: "power2.out",
-              scrollTrigger: { trigger: section, start: "top 86%", once: true },
+              rotateX: 0,
+              scale: 1,
+              ease: "none",
+              scrollTrigger: {
+                trigger: plane,
+                start: "top 96%",
+                end: "top 38%",
+                scrub: 0.72,
+              },
             },
           );
         });
+
+        // Clean GPU-only reveal for Contact header and colophon (zero blur thrash, zero 500ms lag)
+        const contactReveals = gsap.utils.toArray<HTMLElement>("[data-contact-reveal]", page);
+        contactReveals.forEach((el) => {
+          gsap.fromTo(
+            el,
+            { y: 20, autoAlpha: 0 },
+            {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.62,
+              ease: "power3.out",
+              scrollTrigger: { trigger: el, start: "top 92%", once: true },
+            },
+          );
+        });
+
+        const contactItems = gsap.utils.toArray<HTMLElement>("[data-contact-list] > li", page);
+        if (contactItems.length) {
+          gsap.fromTo(
+            contactItems,
+            { y: 18, autoAlpha: 0 },
+            {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.52,
+              stagger: 0.055,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: page.querySelector("[data-contact-list]"),
+                start: "top 90%",
+                once: true,
+              },
+            },
+          );
+        }
       });
 
       return () => media.revert();
     }, page);
 
-    return () => context.revert();
+    const onDossierToggle = () => {
+      window.requestAnimationFrame(() => ScrollTrigger.refresh());
+    };
+    window.addEventListener("portfolio:dossier-toggle", onDossierToggle);
+
+    return () => {
+      window.removeEventListener("portfolio:dossier-toggle", onDossierToggle);
+      context.revert();
+    };
   }, [disabled]);
 
-  return <div ref={pageRef}>{children}</div>;
+  return (
+    <div ref={pageRef} className="profile-parallax-root">
+      {children}
+    </div>
+  );
 }

@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { BookOpen, Compass, Crown, Handshake, Lightbulb, Sparkles } from "lucide-react";
 import { withBasePath } from "@/lib/utils";
+import SkillTree3DCanvas from "@/components/profile/SkillTree3DCanvas";
 import { ExpeditionFiligree, ExpeditionFrame, ExpeditionHeading } from "@/components/ui/ExpeditionChrome";
 import {
   CV_ATTRIBUTES,
@@ -13,10 +15,6 @@ import {
   type SkillNode,
   type SoftIconKey,
 } from "@/lib/profile-data";
-
-// Coordinate projection for the 7x5 diamond constellation (matches viewBox 0 0 700 480)
-const colToX = (col: number) => 58 + (col - 1) * 97;
-const rowToY = (row: number) => 56 + (row - 1) * 92;
 
 function SkillNodeGlyph({ node }: { node: SkillNode }) {
   if (node.iconSrc) {
@@ -147,15 +145,10 @@ export default function ExpeditionSkillTree() {
   }, []);
 
   const activeNode = nodeMap.get(selectedId) ?? SKILL_TREE_NODES[0];
-
-  const connectedIds = useMemo(() => {
-    const set = new Set<string>([selectedId]);
-    SKILL_TREE_EDGES.forEach(([a, b]) => {
-      if (a === selectedId) set.add(b);
-      if (b === selectedId) set.add(a);
-    });
-    return set;
-  }, [selectedId]);
+  const visibleNodes = useMemo(
+    () => (filter === "all" ? SKILL_TREE_NODES : SKILL_TREE_NODES.filter((n) => n.category === filter)),
+    [filter],
+  );
 
   const techCount = SKILL_TREE_NODES.filter((n) => n.category === "tech").length;
   const softCount = SKILL_TREE_NODES.filter((n) => n.category === "soft").length;
@@ -165,6 +158,7 @@ export default function ExpeditionSkillTree() {
       className="profile-section profile-skilltree-section"
       id="skill-tree"
       data-profile-section
+      data-parallax-3d
       aria-labelledby="profile-skilltree-heading"
     >
       <div className="st-stage e33-surface-panel">
@@ -173,7 +167,7 @@ export default function ExpeditionSkillTree() {
         <div className="st-inner">
           <header className="st-header">
             <div className="st-header-copy">
-              <p className="paper-mono-label">05 / CAPABILITIES &amp; SOFT SKILLS</p>
+              <p className="paper-mono-label">Skills</p>
               <h2 className="profile-editorial-heading e33-chapter-heading st-title" id="profile-skilltree-heading">
                 <ExpeditionHeading text="Skill Tree" />
               </h2>
@@ -206,64 +200,39 @@ export default function ExpeditionSkillTree() {
           </header>
 
           <div className="st-layout">
-            {/* Left — Interactive Clair Obscur Diamond Constellation */}
+            {/* Left — HD Interactive Three.js 3D Constellation + Keyboard Quick Selector */}
             <div className="st-tree-viewport">
-              <div className="st-tree-board" role="region" aria-label="Interactive skill tree graph">
-                <svg className="st-edges-svg" viewBox="0 0 700 480" preserveAspectRatio="none" aria-hidden="true">
-                  {SKILL_TREE_EDGES.map(([fromId, toId]) => {
-                    const from = nodeMap.get(fromId);
-                    const to = nodeMap.get(toId);
-                    if (!from || !to) return null;
-                    const isHot = fromId === selectedId || toId === selectedId;
-                    const isDim =
-                      filter !== "all" && from.category !== filter && to.category !== filter;
-                    return (
-                      <line
-                        key={`${fromId}-${toId}`}
-                        x1={colToX(from.col)}
-                        y1={rowToY(from.row)}
-                        x2={colToX(to.col)}
-                        y2={rowToY(to.row)}
-                        className={`st-edge${isHot ? " is-hot" : ""}${isDim ? " is-dim" : ""}`}
-                      />
-                    );
-                  })}
-                </svg>
+              <SkillTree3DCanvas
+                nodes={SKILL_TREE_NODES}
+                edges={SKILL_TREE_EDGES}
+                selectedId={selectedId}
+                filter={filter}
+                onSelect={setSelectedId}
+              />
 
-                {SKILL_TREE_NODES.map((node) => {
-                  const isSelected = node.id === selectedId;
-                  const isLinked = connectedIds.has(node.id);
-                  const isDimmed = filter !== "all" && node.category !== filter;
-                  const leftPct = (colToX(node.col) / 700) * 100;
-                  const topPct = (rowToY(node.row) / 480) * 100;
-
+              <div className="st-quick-index" role="tablist" aria-label="Skill nodes quick index">
+                {visibleNodes.map((node) => {
+                  const isSel = node.id === selectedId;
                   return (
                     <button
                       key={node.id}
                       type="button"
-                      className={`st-node${isSelected ? " is-selected" : ""}${isLinked ? " is-linked" : ""}${isDimmed ? " is-dimmed" : ""}`}
+                      role="tab"
+                      aria-selected={isSel}
                       data-category={node.category}
-                      style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                      aria-pressed={isSelected}
-                      aria-label={`${node.label} — ${node.branch}`}
+                      className={`st-quick-chip${isSel ? " is-active" : ""}`}
                       onClick={() => setSelectedId(node.id)}
-                      onMouseEnter={() => setSelectedId(node.id)}
                     >
-                      <span className="st-diamond" aria-hidden="true">
-                        <span className="st-diamond-inner">
-                          <SkillNodeGlyph node={node} />
-                        </span>
-                      </span>
-                      <span className="st-node-tag">{node.label}</span>
+                      <span className="st-quick-dot" aria-hidden="true" />
+                      <span>{node.label}</span>
                     </button>
                   );
                 })}
               </div>
 
               <div className="st-legend" aria-hidden="true">
-                <span><i className="st-legend-gem st-legend-gem--tech" /> Tech Stack ({techCount})</span>
-                <span><i className="st-legend-gem st-legend-gem--soft" /> Soft Skills &amp; Leadership ({softCount})</span>
-                <span>Hover or select any diamond to inspect</span>
+                <span><i className="st-legend-gem st-legend-gem--tech" /> Tech Stack · Jade Crystal ({techCount})</span>
+                <span><i className="st-legend-gem st-legend-gem--soft" /> Soft Skills · Ruby Garnet ({softCount})</span>
               </div>
             </div>
 
@@ -307,26 +276,37 @@ export default function ExpeditionSkillTree() {
               </div>
 
               <div className="st-inspector">
-                <span className="st-inspector-tier" aria-hidden="true">
-                  <span>{activeNode.tier}</span>
-                </span>
-                <div className="st-inspector-head">
-                  <span className="st-inspector-gem" aria-hidden="true">
-                    <span className="st-inspector-gem-inner">
-                      <SkillNodeGlyph node={activeNode} />
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeNode.id}
+                    className="st-inspector-content"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <span className="st-inspector-tier" aria-hidden="true">
+                      <span>{activeNode.tier === "III" ? "Core" : "Applied"}</span>
                     </span>
-                  </span>
-                  <div className="st-inspector-titles">
-                    <p className="st-inspector-branch">{activeNode.branch}</p>
-                    <h3 className="st-inspector-name">
-                      <ExpeditionHeading text={activeNode.label} />
-                    </h3>
-                  </div>
-                </div>
-                <p className="st-inspector-summary">{activeNode.summary}</p>
-                <p className="st-inspector-applied">
-                  <span>Applied in</span> {activeNode.appliedIn}
-                </p>
+                    <div className="st-inspector-head">
+                      <span className="st-inspector-gem" aria-hidden="true">
+                        <span className="st-inspector-gem-inner">
+                          <SkillNodeGlyph node={activeNode} />
+                        </span>
+                      </span>
+                      <div className="st-inspector-titles">
+                        <p className="st-inspector-branch">{activeNode.branch}</p>
+                        <h3 className="st-inspector-name">
+                          <ExpeditionHeading text={activeNode.label} />
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="st-inspector-summary">{activeNode.summary}</p>
+                    <p className="st-inspector-applied">
+                      <span>Applied in</span> {activeNode.appliedIn}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </aside>
           </div>

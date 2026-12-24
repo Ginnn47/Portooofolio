@@ -79,8 +79,8 @@ export default async function ProjectCasePage({
             <ExpeditionFrame />
             <div className="case-hero-card-inner">
               <p className="head-eyebrow case-eyebrow">
-                <span>CASE {number} / {String(projects.length).padStart(2, "0")}</span>
-                <span className="case-eyebrow-gem" aria-hidden="true">◇</span>
+                <span>{number} / {String(projects.length).padStart(2, "0")}</span>
+                <span aria-hidden="true">·</span>
                 <span>{project.category}</span>
               </p>
               <h1 className="case-serif-title">{project.title}</h1>
@@ -175,21 +175,19 @@ export default async function ProjectCasePage({
         <nav className="case-pager" data-reveal aria-label="Browse other projects">
           <PageTransitionLink href={`/projects/${prevProject.slug}`} className="case-pager-link">
             <span className="paper-mono-label">
-              <ArrowLeft size={12} aria-hidden="true" /> PREVIOUS ARTIFACT
+              <ArrowLeft size={12} aria-hidden="true" /> Previous Project
             </span>
             <span className="case-pager-title">
               <ExpeditionHeading text={prevProject.title} />
             </span>
           </PageTransitionLink>
 
-          <span className="case-pager-ornament" aria-hidden="true">◇ ◆ ◇</span>
-
           <PageTransitionLink
             href={`/projects/${nextProject.slug}`}
             className="case-pager-link case-pager-link--next"
           >
             <span className="paper-mono-label">
-              NEXT ARTIFACT <ArrowRight size={12} aria-hidden="true" />
+              Next Project <ArrowRight size={12} aria-hidden="true" />
             </span>
             <span className="case-pager-title">
               <ExpeditionHeading text={nextProject.title} />

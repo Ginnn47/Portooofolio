@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as THREE from "three";
 import { gsap } from "@/lib/motion/gsap";
 
@@ -277,6 +277,29 @@ export default function Dither({
   style,
 }: DitherProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  // Defer WebGL context creation for off-screen Dither strips until within 320px of viewport
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 320 && rect.bottom > -320) {
+      setNearViewport(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "320px 0px" },
+    );
+    io.observe(container);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const layer = containerRef.current;
@@ -302,10 +325,14 @@ export default function Dither({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !nearViewport) return;
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const isNarrow = window.innerWidth <= 767;
     const shouldAnimate = !disableAnimation && !prefersReducedMotion;
+    const allowMouse = enableMouseInteraction && !coarsePointer;
+    const effectivePixelSize = isNarrow ? Math.max(pixelSize, 2) : Math.max(pixelSize, 1);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -319,7 +346,7 @@ export default function Dither({
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = 1;
     renderer.setPixelRatio(dpr);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -351,7 +378,7 @@ export default function Dither({
       uAccentPalette: { value: accentVecs },
       uAccentCount: { value: cleanAccent.length > 1 ? cleanAccent.length : 0 },
       uColorNum: { value: colorNum },
-      uPixelSize: { value: pixelSize * dpr },
+      uPixelSize: { value: effectivePixelSize * dpr },
       uWaveSpeed: { value: waveSpeed },
       uWaveFrequency: { value: waveFrequency },
       uWaveAmplitude: { value: waveAmplitude },
@@ -385,7 +412,7 @@ export default function Dither({
       const height = Math.max(container.clientHeight, 1);
       renderer.setSize(width, height, false);
       uniforms.uResolution.value.set(width * dpr, height * dpr);
-      uniforms.uPixelSize.value = Math.max(pixelSize, 1) * dpr;
+      uniforms.uPixelSize.value = effectivePixelSize * dpr;
     };
     resize();
 
@@ -414,7 +441,7 @@ export default function Dither({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (!enableMouseInteraction || mouseEffectIndex === 0) return;
+      if (!allowMouse || mouseEffectIndex === 0) return;
       const { inside, x, y } = pointerUv(event);
       if (!inside) {
         targetMouseActive = 0;
@@ -425,7 +452,7 @@ export default function Dither({
     };
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (!clickRipple || !enableMouseInteraction) return;
+      if (!clickRipple || !allowMouse) return;
       const { inside, x, y } = pointerUv(event);
       if (!inside) return;
       uniforms.uClickPos.value.set(x, y);
@@ -436,32 +463,23 @@ export default function Dither({
       targetMouseActive = 0;
     };
 
-    if (enableMouseInteraction && (mouseEffectIndex !== 0 || clickRipple)) {
+    if (allowMouse && (mouseEffectIndex !== 0 || clickRipple)) {
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
       window.addEventListener("pointerdown", handlePointerDown, { passive: true });
       window.addEventListener("pointerleave", handlePointerLeave, { passive: true });
     }
 
     let isVisible = true;
-    const intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.01 },
-    );
-    intersectionObserver.observe(container);
-
     let rafId = 0;
     let lastTime = performance.now();
+    const needsLoop = shouldAnimate || (allowMouse && (mouseEffectIndex !== 0 || clickRipple));
 
     renderer.render(scene, camera);
 
     const animate = (now: number) => {
+      rafId = 0;
+      if (!isVisible || document.hidden) return;
       rafId = requestAnimationFrame(animate);
-      if (!isVisible) {
-        lastTime = now;
-        return;
-      }
       const delta = Math.min(now - lastTime, 50);
       lastTime = now;
       const stepSeconds = delta / 1000;
@@ -484,12 +502,41 @@ export default function Dither({
       renderer.render(scene, camera);
     };
 
-    if (shouldAnimate || (enableMouseInteraction && (mouseEffectIndex !== 0 || clickRipple))) {
-      rafId = requestAnimationFrame(animate);
-    }
+    const startLoop = () => {
+      if (needsLoop && !rafId && isVisible && !document.hidden) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) startLoop();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    intersectionObserver.observe(container);
+
+    const onVisibilityChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    startLoop();
 
     return () => {
       cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       window.removeEventListener("pointermove", handlePointerMove);
@@ -503,6 +550,7 @@ export default function Dither({
       }
     };
   }, [
+    nearViewport,
     waveColor,
     backgroundColor,
     palette,

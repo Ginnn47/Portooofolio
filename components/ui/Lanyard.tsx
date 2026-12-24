@@ -72,10 +72,8 @@ export default function Lanyard({
   const frontPathRef = useRef<SVGPathElement>(null);
   const backEdgeRef = useRef<SVGUseElement>(null);
   const backBodyRef = useRef<SVGUseElement>(null);
-  const backWeaveRef = useRef<SVGUseElement>(null);
   const frontEdgeRef = useRef<SVGUseElement>(null);
   const frontBodyRef = useRef<SVGUseElement>(null);
-  const frontWeaveRef = useRef<SVGUseElement>(null);
   const ribbonId = useId();
 
   const [isDragging, setIsDragging] = useState(false);
@@ -114,8 +112,6 @@ export default function Lanyard({
       frontEdgeRef.current?.setAttribute("stroke-width", edgeW);
       backBodyRef.current?.setAttribute("stroke-width", bodyW);
       frontBodyRef.current?.setAttribute("stroke-width", bodyW);
-      backWeaveRef.current?.setAttribute("stroke-width", bodyW);
-      frontWeaveRef.current?.setAttribute("stroke-width", bodyW);
     };
 
     if (reducedMotion) {
@@ -139,7 +135,10 @@ export default function Lanyard({
     });
     if (stage) observer.observe(stage);
 
+    let isVisible = true;
     const tick = () => {
+      rafId = 0;
+      if (!isVisible || document.hidden) return;
       rafId = requestAnimationFrame(tick);
       const p = physicsRef.current;
       p.time += 0.016;
@@ -183,9 +182,40 @@ export default function Lanyard({
       }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!rafId && isVisible && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) startLoop();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    if (stage) io.observe(stage);
+
+    const onVis = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    startLoop();
     return () => {
       cancelAnimationFrame(rafId);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       observer.disconnect();
     };
   }, []);
@@ -252,35 +282,26 @@ export default function Lanyard({
           <path ref={backPathRef} id={`${ribbonId}-back`} d={initialStraps.backD} />
           <path ref={frontPathRef} id={`${ribbonId}-front`} d={initialStraps.frontD} />
 
-          {/* Obsidian-Charcoal × Deep Jade woven lanyard gradients (never crimson, so it stands out against the dither) */}
+          {/* Plain matte obsidian-black lanyard strap */}
           <linearGradient id={`${ribbonId}-strap-back`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#0a1010" />
-            <stop offset="48%" stopColor="#122b26" />
-            <stop offset="100%" stopColor="#0b1312" />
+            <stop offset="0%" stopColor="#070709" />
+            <stop offset="50%" stopColor="#121216" />
+            <stop offset="100%" stopColor="#08080a" />
           </linearGradient>
           <linearGradient id={`${ribbonId}-strap-front`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#0d1514" />
-            <stop offset="42%" stopColor="#1a4037" />
-            <stop offset="72%" stopColor="#122b26" />
-            <stop offset="100%" stopColor="#0c1413" />
+            <stop offset="0%" stopColor="#0a0a0d" />
+            <stop offset="45%" stopColor="#18181d" />
+            <stop offset="100%" stopColor="#09090b" />
           </linearGradient>
-          <pattern id={`${ribbonId}-twill`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#6ee0c0" strokeOpacity="0.11" strokeWidth="1.4" />
-            <line x1="4" y1="0" x2="4" y2="8" stroke="#050808" strokeOpacity="0.45" strokeWidth="1.6" />
-          </pattern>
         </defs>
 
-        {/* Back strap */}
-        <use ref={backEdgeRef} href={`#${ribbonId}-back`} fill="none" stroke="#060a0a" strokeWidth="26" strokeLinecap="round" />
+        {/* Back plain black strap */}
+        <use ref={backEdgeRef} href={`#${ribbonId}-back`} fill="none" stroke="#030304" strokeWidth="26" strokeLinecap="round" />
         <use ref={backBodyRef} href={`#${ribbonId}-back`} fill="none" stroke={`url(#${ribbonId}-strap-back)`} strokeWidth="22" strokeLinecap="round" />
-        <use ref={backWeaveRef} href={`#${ribbonId}-back`} fill="none" stroke={`url(#${ribbonId}-twill)`} strokeWidth="22" strokeLinecap="round" />
-        <use href={`#${ribbonId}-back`} fill="none" stroke="#e5c989" strokeOpacity="0.52" strokeWidth="1.2" strokeDasharray="6 7" />
 
-        {/* Front overlapping strap */}
-        <use ref={frontEdgeRef} href={`#${ribbonId}-front`} fill="none" stroke="#050808" strokeWidth="26" strokeLinecap="round" />
+        {/* Front plain black strap */}
+        <use ref={frontEdgeRef} href={`#${ribbonId}-front`} fill="none" stroke="#020203" strokeWidth="26" strokeLinecap="round" />
         <use ref={frontBodyRef} href={`#${ribbonId}-front`} fill="none" stroke={`url(#${ribbonId}-strap-front)`} strokeWidth="22" strokeLinecap="round" />
-        <use ref={frontWeaveRef} href={`#${ribbonId}-front`} fill="none" stroke={`url(#${ribbonId}-twill)`} strokeWidth="22" strokeLinecap="round" />
-        <use href={`#${ribbonId}-front`} fill="none" stroke="#e8c983" strokeOpacity="0.72" strokeWidth="1.25" strokeDasharray="6 7" />
       </svg>
 
       <div
@@ -351,11 +372,6 @@ export default function Lanyard({
           </HoloCard>
         </div>
       </div>
-
-      <p className="lanyard-hint">
-        <span className="lanyard-hint-star" aria-hidden="true">✦</span>
-        DRAG TO SWING · HOVER FOR HOLO FOIL
-      </p>
     </div>
   );
 }

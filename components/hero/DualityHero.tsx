@@ -1,11 +1,10 @@
 "use client";
 
 import { withBasePath } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 import OptionWheel from "@/components/ui/OptionWheel";
-import PageTransitionLink from "@/components/navigation/PageTransitionLink";
 import Dither from "@/components/ui/Dither";
 import { EXPEDITION_DITHER_PALETTE, ExpeditionFiligree, ExpeditionHeading } from "@/components/ui/ExpeditionChrome";
 import FlowGallery, { type FlowGalleryItem } from "@/components/ui/FlowGallery";
@@ -37,7 +36,7 @@ const HERO_FLOW_ITEMS: readonly FlowGalleryItem[] = [
 ];
 
 const MODES = ["overview", "projects", "archive", "profile"] as const;
-const LABELS = ["Whoiam?", "Projects", "Recent do", "Moreaboutme"];
+const LABELS = ["Overview", "Projects", "Archive", "Profile"];
 // Repeat the 4-mode cycle once so the wheel fills a wider 6+ slot arc seamlessly without skipping any mode.
 const WHEEL_ITEMS = [...LABELS, ...LABELS];
 const SWITCH_PHRASES = [
@@ -47,7 +46,9 @@ const SWITCH_PHRASES = [
   "Enterprise Systems.",
 ];
 
-function SwitchHeaderText() {
+const HERO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+function SwitchHeaderText({ revealed, isMobile }: { revealed: boolean; isMobile: boolean }) {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -63,65 +64,87 @@ function SwitchHeaderText() {
   return (
     <div className="head-spine-shell head-spine-shell--gallery">
       <div className="head-whoiam-block head-whoiam-block--overlay">
-        <EyesightPaintedBanner />
+        <EyesightPaintedBanner isMobile={isMobile} />
 
         <div className="head-whoiam-overlay-copy">
-          <div className="head-whoiam-lead-col">
+          <motion.div
+            className="head-whoiam-lead-col"
+            initial={{ opacity: 0, y: 14 }}
+            animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+            transition={{ duration: 0.55, delay: 0.08, ease: HERO_EASE }}
+          >
             <p className="head-name-lead">
               <ExpeditionHeading text="The name is" />
             </p>
-          </div>
+          </motion.div>
 
-          <h1 className="head-serif-title head-serif-title--whoiam" aria-label="The name is Afrizal Haykal.">
+          <motion.h1
+            className="head-serif-title head-serif-title--whoiam"
+            aria-label="The name is Afrizal Haykal."
+            initial={{ opacity: 0, y: 24 }}
+            animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+            transition={{ duration: 0.68, delay: 0.16, ease: HERO_EASE }}
+          >
             <span className="head-name-main">
               <ExpeditionHeading text="Afrizal Haykal." />
             </span>
-          </h1>
+          </motion.h1>
 
-          <div className="head-whoiam-divider" aria-hidden="true">
+          <motion.div
+            className="head-whoiam-divider"
+            aria-hidden="true"
+            initial={{ opacity: 0, scaleX: 0.25 }}
+            animate={revealed ? { opacity: 1, scaleX: 1 } : { opacity: 0, scaleX: 0.25 }}
+            transition={{ duration: 0.72, delay: 0.26, ease: HERO_EASE }}
+          >
             <span className="head-whoiam-rule head-whoiam-rule--left" />
             <ExpeditionFiligree className="e33-divider head-whoiam-filigree" withLine={false} />
             <span className="head-whoiam-rule" />
-          </div>
+          </motion.div>
 
-          <div className="head-intersection-block">
+          <motion.div
+            className="head-intersection-block"
+            initial={{ opacity: 0, y: 16 }}
+            animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+            transition={{ duration: 0.58, delay: 0.34, ease: HERO_EASE }}
+          >
             <p className="head-role-kicker">BUILDING AT THE INTERSECTION OF</p>
             <p className="head-role-switch-line" aria-live="polite">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={`${index}-${phrase}`}
                   className="head-role-switch"
-                  initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
-                  transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.34, ease: HERO_EASE }}
                 >
                   <ExpeditionHeading text={phrase} />
                 </motion.span>
               </AnimatePresence>
             </p>
-          </div>
+          </motion.div>
         </div>
       </div>
     </div>
   );
 }
 
-function EyesightPaintedBanner() {
+function EyesightPaintedBanner({ isMobile }: { isMobile: boolean }) {
   return (
     <figure className="head-eyesight-stage">
       <div className="head-eyesight-frame">
         <FlowGallery
           items={HERO_FLOW_ITEMS}
-          tileWidth={168}
-          gap={12}
+          tileWidth={isMobile ? 118 : 168}
+          gap={isMobile ? 9 : 12}
           borderRadius={7}
-          curvature={0.88}
+          curvature={isMobile ? 0.65 : 0.88}
           speed={14}
-          smudge={1.08}
+          smudge={isMobile ? 0 : 1.08}
           brushSize={86}
           hoverDelay={280}
-          lift={52}
+          lift={isMobile ? 36 : 52}
           fade={0.13}
           grayscale
           dark
@@ -148,12 +171,10 @@ function EyesightPaintedBanner() {
 
       <figcaption className="head-eyesight-corners">
         <span className="head-eyesight-corner-hint">
-          <span aria-hidden="true">✦</span>
           <span>BRUSH TO SMUDGE</span>
         </span>
         <span className="head-eyesight-corner-hint">
           <span>HOVER TO LIFT</span>
-          <span aria-hidden="true">✦</span>
         </span>
       </figcaption>
     </figure>
@@ -168,7 +189,26 @@ const WHEEL_PRESETS = {
 
 export default function DualityHero() {
   const [mode, setMode] = useState<(typeof MODES)[number]>("overview");
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [loaderRevealed, setLoaderRevealed] = useState(false);
   const [viewport, setViewport] = useState<keyof typeof WHEEL_PRESETS>("desktop");
+  const prevWheelIndexRef = useRef(0);
+
+  useEffect(() => {
+    const state = document.documentElement.dataset.loaderState;
+    if (state === "revealing" || state === "done") {
+      setLoaderRevealed(true);
+      return;
+    }
+    const onReveal = () => setLoaderRevealed(true);
+    window.addEventListener("portfolio:loader-reveal", onReveal, { once: true });
+    // Safety fallback if hero mounts without loader
+    const fallback = window.setTimeout(() => setLoaderRevealed(true), 1400);
+    return () => {
+      window.removeEventListener("portfolio:loader-reveal", onReveal);
+      window.clearTimeout(fallback);
+    };
+  }, []);
 
   useEffect(() => {
     const mqMobile = window.matchMedia("(max-width: 767px)");
@@ -187,6 +227,26 @@ export default function DualityHero() {
   }, []);
 
   const wheel = WHEEL_PRESETS[viewport];
+  const isMobile = viewport === "mobile";
+
+  const handleWheelChange = (index: number) => {
+    const prev = prevWheelIndexRef.current;
+    const total = WHEEL_ITEMS.length;
+    let delta = index - prev;
+    if (delta > total / 2) delta -= total;
+    if (delta < -total / 2) delta += total;
+    setDirection(delta >= 0 ? 1 : -1);
+    prevWheelIndexRef.current = index;
+    setMode(MODES[index % MODES.length]);
+  };
+
+  const handleTickerSelect = (nextIndex: number) => {
+    const currentIndex = MODES.indexOf(mode);
+    if (nextIndex === currentIndex) return;
+    setDirection(nextIndex > currentIndex ? 1 : -1);
+    prevWheelIndexRef.current = nextIndex;
+    setMode(MODES[nextIndex]);
+  };
 
   return (
     <header className="living-head" id="top" aria-label="Interactive portfolio">
@@ -219,107 +279,165 @@ export default function DualityHero() {
       {mode === "projects" && <div className="head-projects-atmosphere" aria-hidden="true" />}
       {mode === "profile" && <div className="head-profile-atmosphere" aria-hidden="true" />}
 
-      <aside className="head-wheel-dock" aria-label="Section switcher">
-        <OptionWheel
-          items={WHEEL_ITEMS}
-          defaultSelected={0}
-          onChange={(index) => setMode(MODES[index % MODES.length])}
-          textColor="#b8b0a1"
-          activeColor="#E8DFCE"
-          fontSize={wheel.fontSize}
-          spacing={wheel.spacing}
-          inset={wheel.inset}
-          diameter={wheel.diameter}
-          heightRatio={wheel.heightRatio}
-          tilt={wheel.tilt}
-          textRotation={wheel.textRotation}
-          maxVisible={5}
-          curve={wheel.curve}
-          blur={0}
-          fade={0.22}
-          minOpacity={0.3}
-          smoothing={120}
-          loop
-        />
-      </aside>
+      {isMobile ? (
+        <nav className="head-mobile-ticker" aria-label="Section switcher">
+          <div className="head-mobile-ticker-track" role="tablist">
+            {LABELS.map((label, idx) => {
+              const active = mode === MODES[idx];
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="head-panel"
+                  className={`head-mobile-ticker-item${active ? " is-active" : ""}`}
+                  onClick={(event) => {
+                    handleTickerSelect(idx);
+                    event.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+                  }}
+                >
+                  <span className="head-mobile-ticker-dot" aria-hidden="true" />
+                  <span>{label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="head-mobile-ticker-indicator"
+                      className="head-mobile-ticker-bar"
+                      transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      ) : (
+        <aside className="head-wheel-dock" aria-label="Section switcher">
+          <OptionWheel
+            items={WHEEL_ITEMS}
+            defaultSelected={MODES.indexOf(mode)}
+            onChange={handleWheelChange}
+            textColor="#b8b0a1"
+            activeColor="#E8DFCE"
+            fontSize={wheel.fontSize}
+            spacing={wheel.spacing}
+            inset={wheel.inset}
+            diameter={wheel.diameter}
+            heightRatio={wheel.heightRatio}
+            tilt={wheel.tilt}
+            textRotation={wheel.textRotation}
+            maxVisible={5}
+            curve={wheel.curve}
+            blur={0}
+            fade={0.22}
+            minOpacity={0.3}
+            smoothing={120}
+            loop
+          />
+        </aside>
+      )}
 
       <div className="living-head-frame">
-        <div
-          className={`head-stage${mode === "overview" ? " head-stage--minimal" : ""}`}
-          key={mode}
-          id="head-panel"
-          role="region"
-          aria-label={`${LABELS[MODES.indexOf(mode)]} content`}
-        >
-          {mode === "overview" && (
-            <div className="head-overview-minimal">
-              <SwitchHeaderText />
-            </div>
-          )}
-
-          {mode === "projects" && <ProjectShowcase variant="hero" />}
-
-          {mode === "archive" && <LivingArchive />}
-
-          {mode === "profile" && (
-            <div className="head-grid head-grid--profile">
-              <div className="head-sheet head-profile-top">
-                <p className="head-eyebrow">IV · PERSONAL DOSSIER</p>
-                <h2 className="head-panel-serif" aria-label="A Generalist Connecting the Dots.">
-                  <span className="head-profile-title-line"><ExpeditionHeading text="A Generalist" /></span>
-                  <span className="head-profile-title-line"><ExpeditionHeading text="Connecting" /></span>
-                  <span className="head-profile-title-line"><ExpeditionHeading text="the Dots." /></span>
-                </h2>
-                <p className="head-brief-text">
-                  B.Sc. Information Systems, Airlangga University · Cum Laude (3.61 / 4.00).
-                  <br />
-                  Bridging data analytics, enterprise systems, and software craft.
-                </p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            className={`head-stage${mode === "overview" ? " head-stage--minimal" : ""}`}
+            key={mode}
+            id="head-panel"
+            role="region"
+            aria-label={`${LABELS[MODES.indexOf(mode)]} content`}
+            initial={{ opacity: 0, y: direction * 20, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: direction * -16, scale: 0.99 }}
+            transition={{ duration: 0.34, ease: HERO_EASE }}
+          >
+            {mode === "overview" && (
+              <div className="head-overview-minimal">
+                <SwitchHeaderText revealed={loaderRevealed} isMobile={isMobile} />
               </div>
+            )}
 
-              <div className="head-lanyard-col">
-                <Lanyard
-                  name="Afrizal Haykal"
-                  role="Software · Data · AI · Systems"
-                  affiliation="B.Sc. Information Systems · UNAIR '26"
-                  idCode="PASS / 01"
-                  stripLabel="EXPEDITION HOLO · CUM LAUDE 3.61"
-                  monogram="AH"
-                  photoSrc={withBasePath("/images/profile/afrizal-painted-portrait.jpg")}
-                />
-              </div>
+            {mode === "projects" && <ProjectShowcase variant="hero" />}
 
-              <div className="head-sheet head-profile-details">
-                <ExpeditionFiligree className="e33-divider head-profile-filigree" />
-                <ul className="dotted-leader-list" aria-label="Experience summary">
-                  {EXPERIENCE_ROLES.map((item) => (
-                    <li key={item.role} className="dotted-leader-row">
-                      <span className="dotted-leader-left">{item.role}</span>
-                      <span className="dotted-leader-dots" aria-hidden="true" />
-                      <span className="dotted-leader-right">{item.org}</span>
-                    </li>
-                  ))}
-                </ul>
+            {mode === "archive" && <LivingArchive />}
 
-                <div className="head-profile-chips" aria-label="Core areas">
-                  {CORE_AREAS.map((area) => (
-                    <span key={area} className="head-profile-chip">{area}</span>
-                  ))}
+            {mode === "profile" && (
+              <div className="head-grid head-grid--profile">
+                <div className="head-sheet head-profile-top">
+                  <p className="head-eyebrow">Profile</p>
+                  <h2 className="head-panel-serif" aria-label="A Generalist Connecting the Dots.">
+                    <span className="head-profile-title-line"><ExpeditionHeading text="A Generalist" /></span>
+                    <span className="head-profile-title-line"><ExpeditionHeading text="Connecting" /></span>
+                    <span className="head-profile-title-line"><ExpeditionHeading text="the Dots." /></span>
+                  </h2>
+                  <p className="head-brief-text">
+                    B.Sc. Information Systems, Airlangga University · Cum Laude (3.61 / 4.00).
+                    <br />
+                    Bridging data analytics, enterprise systems, and software craft.
+                  </p>
                 </div>
 
-                <div className="head-profile-cta-row">
-                  <PageTransitionLink href="/profile#skill-tree" className="head-profile-cta">
-                    <span>Open Full Profile &amp; Skill Tree</span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </PageTransitionLink>
-                  <span className="head-profile-chip head-profile-chip--lang" aria-label="Languages: Indonesian, English, Javanese, Arabic">
-                    ID · EN · JV · AR
-                  </span>
+                <div className="head-lanyard-col">
+                  <Lanyard
+                    name="Afrizal Haykal"
+                    role="Software · Data · AI · Systems"
+                    affiliation="B.Sc. Information Systems · UNAIR '26"
+                    idCode="PASS / 01"
+                    stripLabel="AFRIZAL HAYKAL · CUM LAUDE 3.61"
+                    monogram="AH"
+                    photoSrc={withBasePath("/images/profile/afrizal-painted-portrait.jpg")}
+                  />
+                </div>
+
+                <div className="head-sheet head-profile-details">
+                  <ExpeditionFiligree className="e33-divider head-profile-filigree" />
+                  <ul className="dotted-leader-list" aria-label="Experience summary">
+                    {EXPERIENCE_ROLES.map((item) => (
+                      <li key={item.role} className="dotted-leader-row">
+                        <span className="dotted-leader-left">{item.role}</span>
+                        <span className="dotted-leader-dots" aria-hidden="true" />
+                        <span className="dotted-leader-right">{item.org}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="head-profile-chips" aria-label="Core areas">
+                    {CORE_AREAS.map((area) => (
+                      <span key={area} className="head-profile-chip">{area}</span>
+                    ))}
+                  </div>
+
+                  <div className="head-profile-cta-row">
+                    <a
+                      href="#personal-dossier"
+                      className="head-profile-cta"
+                      onClick={(event) => {
+                        const target = document.getElementById("personal-dossier");
+                        if (!target) return;
+                        event.preventDefault();
+                        window.history.replaceState(null, "", "#personal-dossier");
+                        const touchOrReduced =
+                          window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+                          window.matchMedia("(pointer: coarse)").matches;
+                        if (touchOrReduced) {
+                          target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        } else {
+                          window.dispatchEvent(new CustomEvent("portfolio:scroll-to", { detail: "#personal-dossier" }));
+                        }
+                        window.dispatchEvent(new CustomEvent("portfolio:open-dossier"));
+                      }}
+                    >
+                      <span>Open Full Profile &amp; Skill Tree</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </a>
+                    <span className="head-profile-chip head-profile-chip--lang" aria-label="Languages: Indonesian, English, Javanese, Arabic">
+                      ID · EN · JV · AR
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </header>
   );
