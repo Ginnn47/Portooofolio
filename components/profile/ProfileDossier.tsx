@@ -18,13 +18,11 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export default function ProfileDossier() {
   const stageRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
-  const [isOpen, setIsOpen] = useState(false);
+  const [openedByMotion, setOpenedByMotion] = useState(false);
+  const isOpen = Boolean(reduceMotion) || openedByMotion;
 
   useEffect(() => {
-    if (reduceMotion) {
-      setIsOpen(true);
-      return;
-    }
+    if (reduceMotion) return;
 
     const stage = stageRef.current;
     if (!stage) return;
@@ -44,10 +42,10 @@ export default function ProfileDossier() {
         if (!entry) return;
         if (entry.isIntersecting) {
           clearTimer();
-          openTimer = window.setTimeout(() => setIsOpen(true), 120);
+          openTimer = window.setTimeout(() => setOpenedByMotion(true), 120);
         } else if (entry.boundingClientRect.top > window.innerHeight * 0.92) {
           clearTimer();
-          setIsOpen(false);
+          setOpenedByMotion(false);
         }
       },
       { threshold: 0.02, rootMargin: "0px 0px -14% 0px" },
@@ -57,7 +55,7 @@ export default function ProfileDossier() {
     // Also open immediately right as Hero CTA ("Open Full Profile & Skill Tree") or nav Profile glides here
     const handleForceOpen = () => {
       clearTimer();
-      openTimer = window.setTimeout(() => setIsOpen(true), 320);
+      openTimer = window.setTimeout(() => setOpenedByMotion(true), 320);
     };
     window.addEventListener("portfolio:open-dossier", handleForceOpen);
 

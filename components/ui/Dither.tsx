@@ -283,11 +283,6 @@ export default function Dither({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const rect = container.getBoundingClientRect();
-    if (rect.top < window.innerHeight + 320 && rect.bottom > -320) {
-      setNearViewport(true);
-      return;
-    }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {

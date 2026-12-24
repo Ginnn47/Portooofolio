@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import PageTransition from "@/components/navigation/PageTransition";
 import "./globals.css";
 import { Cinzel, EB_Garamond, IBM_Plex_Mono, Instrument_Serif, Noto_Sans, Space_Grotesk } from "next/font/google";
-import { cn } from "@/lib/utils";
+import { cn, withBasePath } from "@/lib/utils";
 
 const spaceGroteskHeading = Space_Grotesk({ subsets: ["latin"], variable: "--font-heading" });
 const notoSans = Noto_Sans({ subsets: ["latin"], variable: "--font-sans" });
@@ -33,14 +33,25 @@ const ibmPlexMono = IBM_Plex_Mono({
 const siteTitle = "Mohammad Afrizal Haykal Kusuma — Portfolio";
 const siteDescription =
   "Portfolio of Mohammad Afrizal Haykal Kusuma: data analytics, application development, and practical business systems.";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ginnn47.github.io";
+const ogImage = withBasePath("/images/profile/afrizal-painted-portrait.jpg");
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: siteTitle,
   description: siteDescription,
   openGraph: {
     title: siteTitle,
     description: siteDescription,
+    siteName: "Afrizal Haykal",
     type: "website",
+    images: [{ url: ogImage, alt: siteTitle }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: [ogImage],
   },
 };
 
@@ -51,7 +62,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html
-      lang="id"
+      lang="en"
       className={cn(
         "font-sans",
         notoSans.variable,
@@ -64,7 +75,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     >
       <body suppressHydrationWarning>
         <a className="skip-link" href="#main-content">
-          Lewati ke konten
+          Skip to content
         </a>
         <PageTransition>{children}</PageTransition>
       </body>

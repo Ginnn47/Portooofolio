@@ -197,13 +197,13 @@ export default function DualityHero() {
   useEffect(() => {
     const state = document.documentElement.dataset.loaderState;
     if (state === "revealing" || state === "done") {
-      setLoaderRevealed(true);
-      return;
+      const raf = requestAnimationFrame(() => setLoaderRevealed(true));
+      return () => cancelAnimationFrame(raf);
     }
     const onReveal = () => setLoaderRevealed(true);
     window.addEventListener("portfolio:loader-reveal", onReveal, { once: true });
     // Safety fallback if hero mounts without loader
-    const fallback = window.setTimeout(() => setLoaderRevealed(true), 1400);
+    const fallback = window.setTimeout(() => setLoaderRevealed(true), 1600);
     return () => {
       window.removeEventListener("portfolio:loader-reveal", onReveal);
       window.clearTimeout(fallback);

@@ -189,11 +189,6 @@ export default function SkillTree3DCanvas({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const rect = host.getBoundingClientRect();
-    if (rect.top < window.innerHeight + 360 && rect.bottom > -360) {
-      setReadyToInit(true);
-      return;
-    }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
@@ -236,7 +231,7 @@ export default function SkillTree3DCanvas({
         powerPreference: isMobile ? "low-power" : "high-performance",
       });
     } catch {
-      setWebglFailed(true);
+      queueMicrotask(() => setWebglFailed(true));
       return;
     }
 

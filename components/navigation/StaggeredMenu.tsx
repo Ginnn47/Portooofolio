@@ -30,8 +30,9 @@ export default function StaggeredMenu() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
 
-  const isHome = pathname === "/";
-  const isProfile = pathname === "/profile";
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const isHome = cleanPath === "/";
+  const isProfile = cleanPath === "/profile";
 
   const navItems = useMemo<MenuItem[]>(() => {
     if (isProfile) {

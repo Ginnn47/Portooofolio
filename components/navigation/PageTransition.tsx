@@ -40,12 +40,13 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
         document.documentElement.dataset.loaderState === "done";
       setEnableSplash(mq.matches && loaderReady);
     };
-    sync();
+    const raf = requestAnimationFrame(sync);
     const onReveal = () => setEnableSplash(mq.matches);
     window.addEventListener("portfolio:loader-reveal", onReveal);
     mq.addEventListener("change", sync);
     const guard = window.setTimeout(() => setEnableSplash(mq.matches), 2000);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("portfolio:loader-reveal", onReveal);
       mq.removeEventListener("change", sync);
       window.clearTimeout(guard);
@@ -65,9 +66,11 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
 
   const navigate = useCallback(
     (href: string) => {
-      const targetPath = href.split("#")[0] || "/";
+      const normalize = (p: string) => p.replace(/\/+$/, "") || "/";
+      const targetPath = normalize(href.split("#")[0] || "/");
+      const currentPath = normalize(pathname);
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reducedMotion || targetPath === pathname) {
+      if (reducedMotion || targetPath === currentPath) {
         router.push(href);
         return;
       }
@@ -104,6 +107,9 @@ export default function PageTransition({ children }: Readonly<{ children: ReactN
             lenis.scrollTo(target, { immediate: true, force: true });
           } else {
             target.scrollIntoView({ behavior: "instant", block: "start" });
+          }
+          if (hash === "personal-dossier") {
+            window.dispatchEvent(new CustomEvent("portfolio:open-dossier"));
           }
         }
         setCurtainPhase("idle");

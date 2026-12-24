@@ -295,7 +295,7 @@ export default function FlowGallery({
         powerPreference: isMobile ? "low-power" : "high-performance",
       });
     } catch {
-      setFallbackMode(true);
+      queueMicrotask(() => setFallbackMode(true));
       return;
     }
 

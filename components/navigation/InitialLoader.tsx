@@ -11,8 +11,8 @@ export default function InitialLoader() {
     if (reduced) {
       document.documentElement.dataset.loaderState = "done";
       window.dispatchEvent(new CustomEvent("portfolio:loader-reveal"));
-      setPhase("done");
-      return;
+      const raf = requestAnimationFrame(() => setPhase("done"));
+      return () => cancelAnimationFrame(raf);
     }
 
     document.documentElement.dataset.loaderState = "loading";
